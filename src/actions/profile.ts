@@ -40,12 +40,19 @@ export async function updateProfile(
 
   const data = parsed.data;
 
+  const { data: currentProfile } = await supabase
+    .from("profiles")
+    .select("username")
+    .eq("id", user.id)
+    .maybeSingle();
+
   const { data: updated, error } = await supabase
     .from("profiles")
     .update({
       username: data.username,
       display_name: data.display_name?.trim() || data.username,
       bio: data.bio?.trim() || null,
+      avatar_url: data.avatar_url?.trim() || null,
       is_public: data.is_public,
     })
     .eq("id", user.id)
@@ -75,8 +82,20 @@ export async function updateProfile(
     };
   }
 
+  const { data: userEntries } = await supabase
+    .from("user_entries")
+    .select("mal_id")
+    .eq("user_id", user.id);
+
   revalidatePath("/profile");
   revalidatePath("/");
+  revalidatePath(`/u/${updated.username}`);
+  if (currentProfile?.username && currentProfile.username !== updated.username) {
+    revalidatePath(`/u/${currentProfile.username}`);
+  }
+  for (const row of userEntries ?? []) {
+    revalidatePath(`/anime/${row.mal_id}`);
+  }
 
   return {
     ok: true,

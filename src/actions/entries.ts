@@ -14,6 +14,26 @@ import {
 } from "@/lib/validations";
 import type { RewatchLog, UserEntry, WatchStatus } from "@/types/database";
 
+async function revalidateEntryPaths(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  userId: string,
+  malId: number,
+) {
+  revalidatePath("/");
+  revalidatePath("/discover");
+  revalidatePath(`/anime/${malId}`);
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("username")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (profile?.username) {
+    revalidatePath(`/u/${profile.username}`);
+  }
+}
+
 export type LibraryEntrySummary = {
   mal_id: number;
   status: WatchStatus;
@@ -57,6 +77,10 @@ export async function quickAddAnime(
     release_year,
     genres,
     synopsis,
+    format,
+    airing_status,
+    season,
+    mal_score,
     status,
   } = parsed.data;
 
@@ -71,6 +95,10 @@ export async function quickAddAnime(
       release_year: release_year ?? null,
       genres,
       synopsis: synopsis ?? null,
+      format: format ?? null,
+      airing_status: airing_status ?? null,
+      season: season ?? null,
+      mal_score: mal_score ?? null,
       cached_at: new Date().toISOString(),
     },
     { onConflict: "mal_id" },
@@ -103,8 +131,7 @@ export async function quickAddAnime(
         .maybeSingle();
 
       if (existing) {
-        revalidatePath("/");
-        revalidatePath("/discover");
+        await revalidateEntryPaths(supabase, user.id, mal_id);
         return {
           ok: true,
           alreadyExists: true,
@@ -119,8 +146,7 @@ export async function quickAddAnime(
     };
   }
 
-  revalidatePath("/");
-  revalidatePath("/discover");
+  await revalidateEntryPaths(supabase, user.id, mal_id);
 
   return {
     ok: true,
@@ -172,6 +198,7 @@ export async function updateMemoryCard(
       opinion_text: data.opinion_text?.trim() || null,
       favorite_arc: data.favorite_arc?.trim() || null,
       is_spoiler_hidden: data.is_spoiler_hidden,
+      is_private: data.is_private,
       tags: uniqueTags,
     })
     .eq("id", data.entry_id)
@@ -186,9 +213,7 @@ export async function updateMemoryCard(
     };
   }
 
-  revalidatePath("/");
-  revalidatePath("/discover");
-  revalidatePath(`/anime/${data.mal_id}`);
+  await revalidateEntryPaths(supabase, user.id, data.mal_id);
 
   return {
     ok: true,
@@ -282,9 +307,7 @@ export async function incrementRewatch(
     };
   }
 
-  revalidatePath("/");
-  revalidatePath("/discover");
-  revalidatePath(`/anime/${data.mal_id}`);
+  await revalidateEntryPaths(supabase, user.id, data.mal_id);
 
   return {
     ok: true,
@@ -335,9 +358,7 @@ export async function deleteEntry(
     };
   }
 
-  revalidatePath("/");
-  revalidatePath("/discover");
-  revalidatePath(`/anime/${data.mal_id}`);
+  await revalidateEntryPaths(supabase, user.id, data.mal_id);
 
   return { ok: true };
 }

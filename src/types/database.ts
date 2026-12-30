@@ -64,6 +64,10 @@ export interface Database {
           release_year: number | null;
           genres: string[];
           synopsis: string | null;
+          format: string | null;
+          airing_status: string | null;
+          season: string | null;
+          mal_score: number | null;
           cached_at: string;
         };
         Insert: {
@@ -76,6 +80,10 @@ export interface Database {
           release_year?: number | null;
           genres?: string[];
           synopsis?: string | null;
+          format?: string | null;
+          airing_status?: string | null;
+          season?: string | null;
+          mal_score?: number | null;
           cached_at?: string;
         };
         Update: {
@@ -88,6 +96,10 @@ export interface Database {
           release_year?: number | null;
           genres?: string[];
           synopsis?: string | null;
+          format?: string | null;
+          airing_status?: string | null;
+          season?: string | null;
+          mal_score?: number | null;
           cached_at?: string;
         };
         Relationships: [];
@@ -105,6 +117,7 @@ export interface Database {
           opinion_text: string | null;
           favorite_arc: string | null;
           is_spoiler_hidden: boolean;
+          is_private: boolean;
           tags: string[];
           rewatch_count: number;
           last_watched_at: string | null;
@@ -123,6 +136,7 @@ export interface Database {
           opinion_text?: string | null;
           favorite_arc?: string | null;
           is_spoiler_hidden?: boolean;
+          is_private?: boolean;
           tags?: string[];
           rewatch_count?: number;
           last_watched_at?: string | null;
@@ -141,6 +155,7 @@ export interface Database {
           opinion_text?: string | null;
           favorite_arc?: string | null;
           is_spoiler_hidden?: boolean;
+          is_private?: boolean;
           tags?: string[];
           rewatch_count?: number;
           last_watched_at?: string | null;
@@ -216,3 +231,13 @@ export type Anime = Database["public"]["Tables"]["animes"]["Row"];
 export type UserEntry = Database["public"]["Tables"]["user_entries"]["Row"];
 export type RewatchLog = Database["public"]["Tables"]["rewatch_logs"]["Row"];
 export type UserEntryWithAnime = UserEntry & { animes: Anime };
+export type PublicAuthorProfile = Pick<
+  Profile,
+  "username" | "display_name" | "avatar_url" | "is_public"
+>;
+export type CommunityOpinionEntry = UserEntry & {
+  profiles: PublicAuthorProfile;
+};
+export type PublicEntryWithAnimeAndLogs = UserEntryWithAnime & {
+  rewatch_logs: RewatchLog[];
+};

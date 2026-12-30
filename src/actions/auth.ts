@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { sanitizeNextPath } from "@/lib/utils";
 import {
   extractFieldErrors,
   loginSchema,
@@ -56,8 +57,9 @@ export async function signIn(
     return { error: errorMessage };
   }
 
+  const safeNext = sanitizeNextPath(formData.get("next")?.toString(), "/");
   revalidatePath("/", "layout");
-  redirect("/");
+  redirect(safeNext);
 }
 
 export async function signUp(
@@ -85,6 +87,8 @@ export async function signUp(
   let errorMessage: string | undefined;
   let requiresEmailConfirmation = false;
 
+  const safeNext = sanitizeNextPath(formData.get("next")?.toString(), "/");
+
   try {
     const headerList = await headers();
     const origin = headerList.get("origin");
@@ -98,7 +102,11 @@ export async function signUp(
           username: parsed.data.username,
           display_name: parsed.data.display_name || parsed.data.username,
         },
-        ...(origin ? { emailRedirectTo: `${origin}/auth/callback` } : {}),
+        ...(origin
+          ? {
+              emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(safeNext)}`,
+            }
+          : {}),
       },
     });
 
@@ -136,7 +144,7 @@ export async function signUp(
   }
 
   revalidatePath("/", "layout");
-  redirect("/");
+  redirect(safeNext);
 }
 
 export async function signOut(): Promise<void> {
@@ -144,9 +152,9 @@ export async function signOut(): Promise<void> {
     const supabase = await createClient();
     await supabase.auth.signOut();
   } catch {
-    // Tetap lanjut redirect ke /login agar state client bersih.
+    // Tetap lanjut redirect ke /discover agar state client bersih.
   }
 
   revalidatePath("/", "layout");
-  redirect("/login");
+  redirect("/discover");
 }

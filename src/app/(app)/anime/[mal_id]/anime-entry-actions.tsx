@@ -106,6 +106,10 @@ export function AddUnlistedAnimeButton({ anime }: { anime: Anime }) {
         release_year: anime.release_year,
         genres: anime.genres,
         synopsis: anime.synopsis,
+        format: anime.format,
+        airing_status: anime.airing_status,
+        season: anime.season,
+        mal_score: anime.mal_score,
         status: "plan_to_watch",
       });
 

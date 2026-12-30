@@ -8,6 +8,7 @@ import {
   Eye,
   EyeOff,
   Film,
+  Lock,
   RotateCcw,
   Star,
 } from "lucide-react";
@@ -104,6 +105,12 @@ export function AnimeCard({
             >
               {REWATCH_STATUS_LABELS[entry.rewatch_status]}
             </Badge>
+            {entry.is_private && (
+              <Badge variant="outline" className="gap-1 text-muted-foreground">
+                <Lock className="size-3" aria-hidden="true" />
+                <span>Privat</span>
+              </Badge>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">

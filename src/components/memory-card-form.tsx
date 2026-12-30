@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Eye, EyeOff, Loader2, Plus, Save, ShieldAlert, X } from "lucide-react";
+import { Eye, EyeOff, Loader2, Lock, Plus, Save, ShieldAlert, X } from "lucide-react";
 import { toast } from "sonner";
 import { updateMemoryCard } from "@/actions/entries";
 import { Badge } from "@/components/ui/badge";
@@ -61,6 +61,7 @@ export function MemoryCardForm({ entry }: { entry: UserEntry }) {
   const [isSpoilerHidden, setIsSpoilerHidden] = useState(
     entry.is_spoiler_hidden,
   );
+  const [isPrivate, setIsPrivate] = useState(entry.is_private);
   const [isSpoilerRevealed, setIsSpoilerRevealed] = useState(
     !entry.is_spoiler_hidden || (!entry.recap_text && !entry.opinion_text),
   );
@@ -118,6 +119,7 @@ export function MemoryCardForm({ entry }: { entry: UserEntry }) {
         opinion_text: opinionText.trim() || null,
         favorite_arc: favoriteArc.trim() || null,
         is_spoiler_hidden: isSpoilerHidden,
+        is_private: isPrivate,
         tags,
       });
 
@@ -412,6 +414,29 @@ export function MemoryCardForm({ entry }: { entry: UserEntry }) {
                 <span>Tambah Tag</span>
               </Button>
             </div>
+          </div>
+
+          <div className="flex items-start justify-between gap-4 rounded-xl border border-border/60 bg-muted/20 p-3.5">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <Lock
+                  className="size-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <Label htmlFor="privacy-toggle" className="cursor-pointer">
+                  Sembunyikan dari Publik
+                </Label>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Catatan dan status anime ini hanya bisa dilihat olehmu, meskipun
+                Profil Publik aktif.
+              </p>
+            </div>
+            <Switch
+              id="privacy-toggle"
+              checked={isPrivate}
+              onCheckedChange={setIsPrivate}
+            />
           </div>
 
           <div className="flex justify-end pt-2">

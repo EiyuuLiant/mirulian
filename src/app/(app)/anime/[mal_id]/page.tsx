@@ -8,6 +8,10 @@ import {
   ArrowLeft,
   Compass,
   Film,
+  LogIn,
+  MessageSquareText,
+  RotateCcw,
+  Star,
 } from "lucide-react";
 import { MemoryCardForm } from "@/components/memory-card-form";
 import { RewatchControl } from "@/components/rewatch-control";
@@ -21,22 +25,29 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getCachedAnimeById } from "@/lib/anime-catalog";
 import {
-  getAnimeById,
-  isOptimizedPosterUrl,
-  JikanApiError,
-} from "@/lib/jikan";
+  formatAiringStatusId,
+  formatSeasonYearId,
+} from "@/lib/constants";
+import { isOptimizedPosterUrl } from "@/lib/jikan";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
-import type { Anime } from "@/types/database";
+import type {
+  Anime,
+  CommunityOpinionEntry,
+  PublicAuthorProfile,
+} from "@/types/database";
 import {
   AddUnlistedAnimeButton,
   DeleteEntryButton,
 } from "./anime-entry-actions";
+import { CommunityOpinions } from "./community-opinions";
 
 export const metadata: Metadata = {
   title: "Detail & Memory Card — Mirulian",
-  description: "Baca dan edit catatan memory card serta riwayat rewatch anime.",
+  description:
+    "Baca statistik komunitas, opini Memory Card publik, dan kelola catatan rewatch anime.",
 };
 
 function AnimeDetailSkeleton() {
@@ -60,9 +71,22 @@ function AnimeDetailSkeleton() {
           </div>
         </CardContent>
       </Card>
-      <Skeleton className="h-72 w-full rounded-xl" />
-      <Skeleton className="h-48 w-full rounded-xl" />
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {Array.from({ length: 3 }).map((_, index) => (
+          <Skeleton key={index} className="h-24 w-full rounded-xl" />
+        ))}
+      </div>
+      <Skeleton className="h-64 w-full rounded-xl" />
     </div>
+  );
+}
+
+function isQualifiedOpinion(entry: CommunityOpinionEntry): boolean {
+  return Boolean(
+    entry.opinion_text?.trim() ||
+      entry.recap_text?.trim() ||
+      entry.verdict !== null ||
+      entry.score !== null,
   );
 }
 
@@ -94,33 +118,36 @@ async function AnimeDetailLoader({
   let fetchError: string | null = null;
 
   if (!anime) {
-    try {
-      const fetched = await getAnimeById(malId);
-      if (fetched) {
-        const animeRow = {
-          mal_id: fetched.mal_id,
-          media_type: "anime",
-          title: fetched.title,
-          title_english: fetched.title_english,
-          cover_url: fetched.cover_url,
-          total_episodes: fetched.total_episodes,
-          release_year: fetched.release_year,
-          genres: fetched.genres,
-          synopsis: fetched.synopsis,
-          cached_at: new Date().toISOString(),
-        };
+    const result = await getCachedAnimeById(malId);
+    if (!result.ok) {
+      fetchError = result.error;
+    } else if (result.data) {
+      const fetched = result.data;
+      const animeRow: Anime = {
+        mal_id: fetched.mal_id,
+        media_type: "anime",
+        title: fetched.title,
+        title_english: fetched.title_english,
+        cover_url: fetched.cover_url,
+        total_episodes: fetched.total_episodes,
+        release_year: fetched.release_year,
+        genres: fetched.genres,
+        synopsis: fetched.synopsis,
+        format: fetched.format,
+        airing_status: fetched.airing_status,
+        season: fetched.season,
+        mal_score: fetched.mal_score,
+        cached_at: new Date().toISOString(),
+      };
 
+      // Only persist to public.animes when authenticated (respects RLS for anon guests).
+      if (user) {
         await supabase
           .from("animes")
           .upsert(animeRow, { onConflict: "mal_id" });
-
-        anime = animeRow;
       }
-    } catch (err) {
-      fetchError =
-        err instanceof JikanApiError
-          ? err.message
-          : "Gagal memuat metadata anime dari API eksternal.";
+
+      anime = animeRow;
     }
   }
 
@@ -161,14 +188,25 @@ async function AnimeDetailLoader({
     notFound();
   }
 
-  const { data: entry } = user
-    ? await supabase
-        .from("user_entries")
-        .select("*")
-        .eq("user_id", user.id)
-        .eq("mal_id", malId)
-        .maybeSingle()
-    : { data: null };
+  const [{ data: entry }, { data: rawPublicEntries }] = await Promise.all([
+    user
+      ? supabase
+          .from("user_entries")
+          .select("*")
+          .eq("user_id", user.id)
+          .eq("mal_id", malId)
+          .maybeSingle()
+      : Promise.resolve({ data: null }),
+    supabase
+      .from("user_entries")
+      .select(
+        "*, profiles!inner(username, display_name, avatar_url, is_public)",
+      )
+      .eq("mal_id", malId)
+      .eq("is_private", false)
+      .eq("profiles.is_public", true)
+      .order("updated_at", { ascending: false }),
+  ]);
 
   const { data: logs } =
     user && entry
@@ -180,20 +218,60 @@ async function AnimeDetailLoader({
           .order("watched_at", { ascending: false })
       : { data: [] };
 
+  const publicEntries: CommunityOpinionEntry[] = (rawPublicEntries ?? [])
+    .filter(
+      (row) => row.profiles !== null && !Array.isArray(row.profiles),
+    )
+    .map((row) => ({
+      ...row,
+      profiles: row.profiles as PublicAuthorProfile,
+    }));
+
+  const watchedPublicEntries = publicEntries.filter(
+    (item) => item.status !== "plan_to_watch",
+  );
+  const mustRewatchCount = watchedPublicEntries.filter(
+    (item) => item.rewatch_status === "must_rewatch",
+  ).length;
+  const mustRewatchPercent =
+    watchedPublicEntries.length > 0
+      ? Math.round((mustRewatchCount / watchedPublicEntries.length) * 100)
+      : null;
+
+  const scoredPublicEntries = publicEntries.filter(
+    (item) => item.score !== null,
+  );
+  const avgMirulianScore =
+    scoredPublicEntries.length > 0
+      ? scoredPublicEntries.reduce((sum, item) => sum + (item.score ?? 0), 0) /
+        scoredPublicEntries.length
+      : null;
+
+  const qualifiedOpinions = publicEntries.filter(isQualifiedOpinion);
+
+  const seasonYear = formatSeasonYearId(anime.season, anime.release_year);
+  const airingLabel = formatAiringStatusId(anime.airing_status);
   const metaParts = [
-    anime.release_year ? String(anime.release_year) : null,
+    anime.format ?? null,
+    airingLabel,
+    seasonYear,
     anime.total_episodes ? `${anime.total_episodes} Episode` : "? Episode",
   ].filter(Boolean);
+
+  const backHref = user && entry ? "/" : "/discover";
+  const backLabel =
+    user && entry ? "Kembali ke Koleksi" : "Kembali ke Discover";
+  const loginNextHref = `/login?next=${encodeURIComponent(`/anime/${anime.mal_id}`)}`;
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3">
         <Link
-          href="/"
+          href={backHref}
           className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
         >
           <ArrowLeft aria-hidden="true" />
-          <span>Kembali ke Koleksi</span>
+          <span>{backLabel}</span>
         </Link>
 
         {entry && (
@@ -214,7 +292,7 @@ async function AnimeDetailLoader({
                 alt={anime.title}
                 fill
                 sizes="(max-width: 640px) 160px, 176px"
-                priority
+                preload
                 className="object-cover"
                 unoptimized={!isOptimizedPosterUrl(anime.cover_url)}
               />
@@ -235,9 +313,15 @@ async function AnimeDetailLoader({
                   {anime.title_english}
                 </p>
               )}
-              <p className="text-sm text-muted-foreground">
-                {metaParts.join(" • ")}
-              </p>
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
+                <span>{metaParts.join(" • ")}</span>
+                {anime.mal_score !== null && (
+                  <span className="inline-flex items-center gap-1 text-xs text-muted-foreground/80">
+                    <Star className="size-3" aria-hidden="true" />
+                    <span>Skor MAL: {Number(anime.mal_score).toFixed(1)}</span>
+                  </span>
+                )}
+              </div>
             </div>
 
             {anime.genres.length > 0 && (
@@ -251,13 +335,86 @@ async function AnimeDetailLoader({
             )}
 
             {anime.synopsis && (
-              <p className="line-clamp-6 text-sm leading-relaxed text-muted-foreground whitespace-pre-line">
+              <p className="line-clamp-6 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
                 {anime.synopsis}
               </p>
             )}
           </div>
         </CardContent>
       </Card>
+
+      <section aria-label="Ringkasan komunitas Mirulian" className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Card>
+          <CardContent className="space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              <RotateCcw className="size-4 text-primary" aria-hidden="true" />
+              <span>Wajib Rewatch</span>
+            </div>
+            {mustRewatchPercent !== null ? (
+              <div className="space-y-0.5">
+                <p className="text-2xl font-bold tabular-nums">
+                  {mustRewatchPercent}%
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {mustRewatchCount} dari {watchedPublicEntries.length} penonton
+                  publik
+                </p>
+              </div>
+            ) : (
+              <p className="text-sm font-medium text-muted-foreground">
+                Belum ada data rewatch
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              <Star className="size-4 text-amber-400" aria-hidden="true" />
+              <span>Rata-rata Skor Mirulian</span>
+            </div>
+            {avgMirulianScore !== null ? (
+              <div className="space-y-0.5">
+                <p className="text-2xl font-bold tabular-nums">
+                  {avgMirulianScore.toFixed(1)}
+                  <span className="text-sm font-normal text-muted-foreground">
+                    {" "}
+                    / 10
+                  </span>
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Dari {scoredPublicEntries.length} penilaian publik
+                </p>
+              </div>
+            ) : (
+              <p className="text-sm font-medium text-muted-foreground">
+                Belum ada skor publik
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="space-y-1.5">
+            <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+              <MessageSquareText
+                className="size-4 text-sky-400"
+                aria-hidden="true"
+              />
+              <span>Memory Card Publik</span>
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-2xl font-bold tabular-nums">
+                {qualifiedOpinions.length}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Catatan jujur bisa dibaca
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      </section>
 
       {entry ? (
         <>
@@ -270,7 +427,7 @@ async function AnimeDetailLoader({
             initialLogs={logs ?? []}
           />
         </>
-      ) : (
+      ) : user ? (
         <Card>
           <CardHeader>
             <CardTitle>Belum Ada di Koleksimu</CardTitle>
@@ -283,7 +440,30 @@ async function AnimeDetailLoader({
             <AddUnlistedAnimeButton anime={anime} />
           </CardContent>
         </Card>
+      ) : (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              Punya kenangan atau opini tentang anime ini?
+            </CardTitle>
+            <CardDescription>
+              Masuk ke Mirulian untuk menyimpan status tontonan, menulis quick
+              recap, dan melacak berapa kali kamu rewatch judul ini.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Link href={loginNextHref} className={buttonVariants()}>
+              <LogIn aria-hidden="true" />
+              <span>Masuk untuk Menulis Memory Card</span>
+            </Link>
+          </CardContent>
+        </Card>
       )}
+
+      <CommunityOpinions
+        opinions={qualifiedOpinions}
+        currentUserId={user?.id ?? null}
+      />
     </div>
   );
 }

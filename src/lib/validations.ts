@@ -48,6 +48,10 @@ export const quickAddAnimeSchema = z.object({
   release_year: z.number().int().min(1900).max(2100).nullable().optional(),
   genres: z.array(z.string().trim()).default([]),
   synopsis: z.string().nullable().optional(),
+  format: z.string().trim().max(40).nullable().optional(),
+  airing_status: z.string().trim().max(60).nullable().optional(),
+  season: z.string().trim().max(40).nullable().optional(),
+  mal_score: z.number().min(0).max(10).nullable().optional(),
   status: watchStatusSchema.optional().default("plan_to_watch"),
 });
 
@@ -90,6 +94,7 @@ export const updateMemoryCardSchema = z.object({
     .max(300, "Arc favorit maksimal 300 karakter")
     .nullable(),
   is_spoiler_hidden: z.boolean(),
+  is_private: z.boolean(),
   tags: z.array(z.string().trim().min(1).max(40)).max(20, "Maksimal 20 tag"),
 });
 
@@ -135,6 +140,15 @@ export const updateProfileSchema = z.object({
     .string()
     .trim()
     .max(300, "Bio maksimal 300 karakter")
+    .nullable(),
+  avatar_url: z
+    .string()
+    .trim()
+    .max(500, "URL foto profil maksimal 500 karakter")
+    .pipe(z.url("URL foto profil tidak valid"))
+    .refine((val) => val.startsWith("https://"), {
+      message: "URL foto profil wajib menggunakan https://",
+    })
     .nullable(),
   is_public: z.boolean(),
 });

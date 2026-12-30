@@ -1,10 +1,12 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { Suspense, useActionState, useEffect } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { signUp, type AuthActionState } from "@/actions/auth";
+import { GoogleOAuthButton } from "@/components/google-oauth-button";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -16,10 +18,18 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
+import { sanitizeNextPath } from "@/lib/utils";
 
 const initialState: AuthActionState = {};
 
-export default function RegisterPage() {
+function RegisterForm() {
+  const searchParams = useSearchParams();
+  const nextPath = sanitizeNextPath(searchParams.get("next"), "/");
+  const loginHref =
+    nextPath !== "/" ? `/login?next=${encodeURIComponent(nextPath)}` : "/login";
+
   const [state, formAction, isPending] = useActionState(signUp, initialState);
 
   useEffect(() => {
@@ -38,8 +48,22 @@ export default function RegisterPage() {
           Buat akun untuk mulai mencatat watchlist &amp; memory card anime.
         </CardDescription>
       </CardHeader>
+
+      <CardContent className="space-y-4">
+        <GoogleOAuthButton nextPath={nextPath} />
+
+        <div className="relative flex items-center gap-3">
+          <Separator className="flex-1" />
+          <span className="shrink-0 text-xs text-muted-foreground">
+            atau dengan email
+          </span>
+          <Separator className="flex-1" />
+        </div>
+      </CardContent>
+
       <form action={formAction}>
-        <CardContent className="space-y-4">
+        <input type="hidden" name="next" value={nextPath} />
+        <CardContent className="space-y-4 pt-0">
           {state.error && (
             <div
               role="alert"
@@ -144,7 +168,7 @@ export default function RegisterPage() {
           <p className="text-center text-sm text-muted-foreground">
             Sudah punya akun?{" "}
             <Link
-              href="/login"
+              href={loginHref}
               className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
             >
               Masuk
@@ -153,5 +177,29 @@ export default function RegisterPage() {
         </CardFooter>
       </form>
     </Card>
+  );
+}
+
+function RegisterFormFallback() {
+  return (
+    <Card>
+      <CardHeader>
+        <Skeleton className="h-6 w-28" />
+        <Skeleton className="h-4 w-56" />
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <Skeleton className="h-9 w-full rounded-lg" />
+        <Skeleton className="h-9 w-full rounded-lg" />
+        <Skeleton className="h-9 w-full rounded-lg" />
+      </CardContent>
+    </Card>
+  );
+}
+
+export default function RegisterPage() {
+  return (
+    <Suspense fallback={<RegisterFormFallback />}>
+      <RegisterForm />
+    </Suspense>
   );
 }

@@ -1,8 +1,24 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { sanitizeNextPath } from "@/lib/utils";
 import type { Database } from "@/types/database";
 
-const PUBLIC_ROUTES = ["/login", "/register", "/auth"];
+const PUBLIC_EXACT_OR_PREFIX_ROUTES = [
+  "/login",
+  "/register",
+  "/auth",
+  "/discover",
+  "/anime/",
+  "/u/",
+];
+
+function isPublicPath(pathname: string): boolean {
+  return PUBLIC_EXACT_OR_PREFIX_ROUTES.some((route) =>
+    route.endsWith("/")
+      ? pathname.startsWith(route)
+      : pathname === route || pathname.startsWith(`${route}/`),
+  );
+}
 
 export async function updateSession(request: NextRequest) {
   if (
@@ -49,20 +65,30 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const pathname = request.nextUrl.pathname;
-  const isPublicRoute = PUBLIC_ROUTES.some((route) =>
-    pathname.startsWith(route),
-  );
 
-  if (!user && !isPublicRoute) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    return NextResponse.redirect(url);
+  if (!user) {
+    if (pathname === "/") {
+      const discoverUrl = request.nextUrl.clone();
+      discoverUrl.pathname = "/discover";
+      discoverUrl.search = "";
+      return NextResponse.redirect(discoverUrl, 307);
+    }
+
+    if (!isPublicPath(pathname)) {
+      const loginUrl = request.nextUrl.clone();
+      loginUrl.pathname = "/login";
+      loginUrl.search = "";
+      loginUrl.searchParams.set("next", `${pathname}${request.nextUrl.search}`);
+      return NextResponse.redirect(loginUrl);
+    }
   }
 
   if (user && (pathname === "/login" || pathname === "/register")) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/";
-    return NextResponse.redirect(url);
+    const safeNext = sanitizeNextPath(
+      request.nextUrl.searchParams.get("next"),
+      "/",
+    );
+    return NextResponse.redirect(new URL(safeNext, request.url));
   }
 
   return supabaseResponse;

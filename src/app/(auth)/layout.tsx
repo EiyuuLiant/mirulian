@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Sparkles } from "lucide-react";
 
 export default function AuthLayout({
@@ -9,10 +10,15 @@ export default function AuthLayout({
     <div className="min-h-dvh flex flex-col items-center justify-center bg-background p-4">
       <div className="w-full max-w-sm space-y-6">
         <div className="flex flex-col items-center gap-2 text-center">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20">
-            <Sparkles className="size-5" aria-hidden="true" />
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight">Mirulian</h1>
+          <Link
+            href="/discover"
+            className="flex flex-col items-center gap-2 transition-opacity hover:opacity-85"
+          >
+            <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20">
+              <Sparkles className="size-5" aria-hidden="true" />
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight">Mirulian</h1>
+          </Link>
           <p className="text-sm text-muted-foreground">
             Simpan ingatan &amp; rencana rewatch anime favoritmu.
           </p>

@@ -4,6 +4,7 @@ import { CheckCircle2, RotateCcw, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { UserAvatar } from "@/components/user-avatar";
 import { formatDateId } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/server";
 import { ProfileForm } from "./profile-form";
@@ -88,16 +89,18 @@ async function ProfileLoader() {
   ).length;
 
   const displayName = profile.display_name?.trim() || profile.username;
-  const initial = displayName.charAt(0).toUpperCase() || "M";
 
   return (
     <div className="space-y-6">
       <Card>
         <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-4">
-            <div className="flex size-14 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xl font-bold text-primary ring-1 ring-primary/25">
-              {initial}
-            </div>
+            <UserAvatar
+              avatarUrl={profile.avatar_url}
+              displayName={displayName}
+              username={profile.username}
+              size="lg"
+            />
             <div className="min-w-0 space-y-0.5">
               <h2 className="truncate text-lg font-semibold leading-tight">
                 {displayName}
