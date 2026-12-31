@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Sparkles } from "lucide-react";
+import { Logo } from "@/components/logo";
 
 export default function AuthLayout({
   children,
@@ -14,8 +14,8 @@ export default function AuthLayout({
             href="/discover"
             className="flex flex-col items-center gap-2 transition-opacity hover:opacity-85"
           >
-            <div className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20">
-              <Sparkles className="size-5" aria-hidden="true" />
+            <div className="flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-foreground ring-1 ring-primary/20">
+              <Logo className="size-7" aria-hidden="true" />
             </div>
             <h1 className="text-2xl font-bold tracking-tight">Mirulian</h1>
           </Link>

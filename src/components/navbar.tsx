@@ -3,8 +3,9 @@
 import { useTransition } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Compass, Library, Loader2, LogOut, Sparkles, User } from "lucide-react";
+import { Compass, Library, Loader2, LogOut, User } from "lucide-react";
 import { signOut } from "@/actions/auth";
+import { Logo } from "@/components/logo";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -56,10 +57,7 @@ export function Navbar({ isAuthenticated }: { isAuthenticated: boolean }) {
               href="/discover"
               className="flex items-center gap-2 text-base font-bold tracking-tight md:text-lg"
             >
-              <Sparkles
-                className="size-4 text-primary md:size-5"
-                aria-hidden="true"
-              />
+              <Logo className="size-5 text-foreground md:size-6" aria-hidden="true" />
               <span>Mirulian</span>
             </Link>
 
@@ -106,7 +104,7 @@ export function Navbar({ isAuthenticated }: { isAuthenticated: boolean }) {
             href="/"
             className="flex items-center gap-2 text-lg font-bold tracking-tight"
           >
-            <Sparkles className="size-5 text-primary" aria-hidden="true" />
+            <Logo className="size-6 text-foreground" aria-hidden="true" />
             <span>Mirulian</span>
           </Link>
 
@@ -153,7 +151,7 @@ export function Navbar({ isAuthenticated }: { isAuthenticated: boolean }) {
             href="/"
             className="flex items-center gap-2 text-base font-bold tracking-tight"
           >
-            <Sparkles className="size-4 text-primary" aria-hidden="true" />
+            <Logo className="size-5 text-foreground" aria-hidden="true" />
             <span>Mirulian</span>
           </Link>
 
